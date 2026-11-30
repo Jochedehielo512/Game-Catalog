@@ -1,6 +1,7 @@
 ﻿using GameCatalog.Modelo.Entidades;
 using GameCatalog.Repositorio.Implementaciones;
 using GameCatalog.Repositorio.Implementaciones.Consultas;
+using GameCatalog.Repositorio.Implementaciones.Repositorios;
 using GameCatalog.Repositorio.Interfaces;
 using System.Data;
 
