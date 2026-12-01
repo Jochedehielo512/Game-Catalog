@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="01_Frontend/GameCatalog.Consola/GameCatalog.Consola.csproj" Id="49fffc10-b180-4b68-acff-8dbb8016cd7f" />
+  <Project Path="02_Backend/GameCatalog.Backend/GameCatalog.Backend.csproj" Id="a2c6c973-f768-4816-934f-9e6381d5c7a7" />
   <Project Path="04_Repositorio/GameCatalog.Repositorio/GameCatalog.Repositorio.csproj" />
   <Project Path="05_Modelo/GameCatalog.Modelo/GameCatalog.Modelo.csproj" />
 </Solution>
