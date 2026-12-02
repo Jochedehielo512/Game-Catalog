@@ -1,4 +1,6 @@
-﻿namespace GameCatalog.Backend.DTOs
+﻿// Devuelve información al cliente (GET)
+
+namespace GameCatalog.Backend.DTOs
 {
     public class VideojuegoDto
     {

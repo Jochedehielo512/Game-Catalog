@@ -120,38 +120,60 @@ namespace GameCatalog.Backend.Controllers
         }
 
         [HttpPost]
-        public async Task<ActionResult<Videojuego>> Agregar([FromBody] Videojuego videojuego)
+        public async Task<ActionResult<VideojuegoDto>> Agregar(
+    [FromBody] VideojuegoEntradaDto dto)
         {
+            var videojuego = new Videojuego
+            {
+                Rank = dto.Rank,
+                Name = dto.Name,
+                Year = dto.Year,
+                NaSales = dto.NaSales,
+                EuSales = dto.EuSales,
+                JpSales = dto.JpSales,
+                OtherSales = dto.OtherSales,
+                GlobalSales = dto.GlobalSales,
+                GeneroId = dto.GeneroId,
+                PlataformaId = dto.PlataformaId,
+                PublisherId = dto.PublisherId
+            };
+
             await _repositorio.AgregarAsync(videojuego);
+
+            var videojuegoCreado = await _repositorio.ObtenerPorIdAsync(videojuego.Id);
+
+            if (videojuegoCreado == null)
+                return StatusCode(500, new { mensaje = "No se pudo recuperar el videojuego creado." });
 
             return CreatedAtAction(
                 nameof(ObtenerPorId),
-                new { id = videojuego.Id },
-                videojuego);
+                new { id = videojuegoCreado.Id },
+                ConvertirADto(videojuegoCreado));
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Actualizar(int id, [FromBody] Videojuego videojuego)
+        public async Task<IActionResult> Actualizar(
+    int id,
+    [FromBody] VideojuegoEntradaDto dto)
         {
-            if (id != videojuego.Id)
-            {
-                return BadRequest(new
-                {
-                    mensaje = "El ID de la URL no coincide con el ID del videojuego."
-                });
-            }
-
             var existente = await _repositorio.ObtenerPorIdAsync(id);
 
             if (existente == null)
-            {
-                return NotFound(new
-                {
-                    mensaje = $"No se encontró ningún videojuego con el ID {id}."
-                });
-            }
+                return NotFound(new { mensaje = $"No se encontró ningún videojuego con el ID {id}." });
 
-            await _repositorio.ActualizarAsync(videojuego);
+            existente.Rank = dto.Rank;
+            existente.Name = dto.Name;
+            existente.Year = dto.Year;
+            existente.NaSales = dto.NaSales;
+            existente.EuSales = dto.EuSales;
+            existente.JpSales = dto.JpSales;
+            existente.OtherSales = dto.OtherSales;
+            existente.GlobalSales = dto.GlobalSales;
+            existente.GeneroId = dto.GeneroId;
+            existente.PlataformaId = dto.PlataformaId;
+            existente.PublisherId = dto.PublisherId;
+
+            await _repositorio.ActualizarAsync(existente);
 
             return NoContent();
         }
