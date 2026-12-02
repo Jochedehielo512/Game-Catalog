@@ -29,10 +29,20 @@ namespace GameCatalog.Backend.Controllers
         }
 
         private readonly IVideojuegoRepositorio _repositorio;
+        private readonly IGeneroRepositorio _generoRepositorio;
+        private readonly IPlataformaRepositorio _plataformaRepositorio;
+        private readonly IPublisherRepositorio _publisherRepositorio;
 
-        public VideojuegosController(IVideojuegoRepositorio repositorio)
+        public VideojuegosController(
+            IVideojuegoRepositorio repositorio,
+            IGeneroRepositorio generoRepositorio,
+            IPlataformaRepositorio plataformaRepositorio,
+            IPublisherRepositorio publisherRepositorio)
         {
             _repositorio = repositorio;
+            _generoRepositorio = generoRepositorio;
+            _plataformaRepositorio = plataformaRepositorio;
+            _publisherRepositorio = publisherRepositorio;
         }
 
         [HttpGet]
@@ -121,8 +131,33 @@ namespace GameCatalog.Backend.Controllers
 
         [HttpPost]
         public async Task<ActionResult<VideojuegoDto>> Agregar(
-    [FromBody] VideojuegoEntradaDto dto)
+            [FromBody] VideojuegoEntradaDto dto)
         {
+            if (await _generoRepositorio.ObtenerPorIdAsync(dto.GeneroId) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ningún género con el ID {dto.GeneroId}."
+                });
+            }
+
+            if (await _plataformaRepositorio.ObtenerPorIdAsync(dto.PlataformaId) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ninguna plataforma con el ID {dto.PlataformaId}."
+                });
+            }
+
+            if (dto.PublisherId.HasValue &&
+                await _publisherRepositorio.ObtenerPorIdAsync(dto.PublisherId.Value) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ningún publisher con el ID {dto.PublisherId.Value}."
+                });
+            }
+
             var videojuego = new Videojuego
             {
                 Rank = dto.Rank,
@@ -153,13 +188,37 @@ namespace GameCatalog.Backend.Controllers
 
         [HttpPut("{id}")]
         public async Task<IActionResult> Actualizar(
-    int id,
-    [FromBody] VideojuegoEntradaDto dto)
+            int id, [FromBody] VideojuegoEntradaDto dto)
         {
             var existente = await _repositorio.ObtenerPorIdAsync(id);
 
             if (existente == null)
                 return NotFound(new { mensaje = $"No se encontró ningún videojuego con el ID {id}." });
+            
+            if (await _generoRepositorio.ObtenerPorIdAsync(dto.GeneroId) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ningún género con el ID {dto.GeneroId}."
+                });
+            }
+
+            if (await _plataformaRepositorio.ObtenerPorIdAsync(dto.PlataformaId) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ninguna plataforma con el ID {dto.PlataformaId}."
+                });
+            }
+
+            if (dto.PublisherId.HasValue &&
+                await _publisherRepositorio.ObtenerPorIdAsync(dto.PublisherId.Value) == null)
+            {
+                return BadRequest(new
+                {
+                    mensaje = $"No existe ningún publisher con el ID {dto.PublisherId.Value}."
+                });
+            }
 
             existente.Rank = dto.Rank;
             existente.Name = dto.Name;

@@ -1,5 +1,4 @@
-﻿
-using GameCatalog.Modelo.Entidades;
+﻿using GameCatalog.Modelo.Entidades;
 
 namespace GameCatalog.Repositorio.Interfaces
 {
