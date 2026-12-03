@@ -2,9 +2,11 @@
 using GameCatalog.Repositorio.Interfaces;
 using GameCatalog.Backend.DTOs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace GameCatalog.Backend.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class VideojuegosController : ControllerBase
