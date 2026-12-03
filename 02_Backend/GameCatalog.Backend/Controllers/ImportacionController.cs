@@ -21,14 +21,11 @@ namespace GameCatalog.Backend.Controllers
         {
             try
             {
-                string rutaCsv = Path.GetFullPath(
-                    Path.Combine(
-                        Directory.GetCurrentDirectory(),
-                        "..",
-                        "..",
+                string rutaCsv = Path.Combine(
+                    AppContext.BaseDirectory,
                         "Datos",
                         "Dataset",
-                        "vgsales.csv"));
+                        "vgsales.csv");
 
                 rutaCsv = Path.GetFullPath(rutaCsv);
 
