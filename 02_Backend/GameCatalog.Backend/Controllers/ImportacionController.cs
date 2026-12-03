@@ -1,8 +1,10 @@
 ﻿using GameCatalog.Repositorio.Implementaciones.ImportadoresEF;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace GameCatalog.Backend.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ImportacionController : ControllerBase
