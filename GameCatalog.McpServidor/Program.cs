@@ -69,15 +69,6 @@ builder.Services.AddScoped<ImportadorCsvEF>();
 // Registrar la fábrica y seleccionar la implementación.
 builder.Services.AddScoped<CatalogoConsultasFactory>();
 
-builder.Services.AddScoped<ICatalogoConsultas>(
-    serviceProvider =>
-    {
-        CatalogoConsultasFactory factory = serviceProvider
-            .GetRequiredService<CatalogoConsultasFactory>();
-
-        return factory.Crear();
-    });
-
 // Configurar el servidor MCP.
 builder.Services
     .AddMcpServer()
@@ -95,49 +86,35 @@ using (IServiceScope scope = app.Services.CreateScope())
         .GetRequiredService<IOptions<CatalogoOptions>>()
         .Value;
 
-    if (catalogoOptions.OrigenDatos.Equals(
-        "DataSet",
-        StringComparison.OrdinalIgnoreCase))
+    string rutaCsv = Path.Combine(
+        AppContext.BaseDirectory,
+        catalogoOptions.RutaCsv);
+
+    GameCatalogDataSet catalogo = scope.ServiceProvider
+        .GetRequiredService<GameCatalogDataSet>();
+
+    ImportadorCsv importadorDataSet = scope.ServiceProvider
+        .GetRequiredService<ImportadorCsv>();
+
+    importadorDataSet.CargarDesdeCsv(rutaCsv, catalogo);
+
+    Console.WriteLine($"DataSet cargado desde CSV: {rutaCsv}");
+
+    GameCatalog.Repositorio.Contexto.GameCatalogDbContext contexto =
+        scope.ServiceProvider.GetRequiredService<
+            GameCatalog.Repositorio.Contexto.GameCatalogDbContext>();
+
+    await contexto.Database.MigrateAsync();
+
+    if (!await contexto.Videojuegos.AnyAsync())
     {
-        GameCatalogDataSet catalogo = scope.ServiceProvider
-            .GetRequiredService<GameCatalogDataSet>();
+        ImportadorCsvEF importadorEF = scope.ServiceProvider
+            .GetRequiredService<ImportadorCsvEF>();
 
-        ImportadorCsv importador = scope.ServiceProvider
-            .GetRequiredService<ImportadorCsv>();
-
-        string rutaCsv = Path.Combine(
-            AppContext.BaseDirectory,
-            catalogoOptions.RutaCsv);
-
-        importador.CargarDesdeCsv(rutaCsv, catalogo);
+        int importados = await importadorEF.ImportarAsync(rutaCsv);
 
         Console.WriteLine(
-            $"Datos cargados desde CSV: {rutaCsv}");
-    }
-    else if (catalogoOptions.OrigenDatos.Equals(
-    "EntityFramework",
-    StringComparison.OrdinalIgnoreCase))
-    {
-        GameCatalog.Repositorio.Contexto.GameCatalogDbContext contexto =
-            scope.ServiceProvider.GetRequiredService<
-                GameCatalog.Repositorio.Contexto.GameCatalogDbContext>();
-
-        await contexto.Database.MigrateAsync();
-
-        if (!await contexto.Videojuegos.AnyAsync())
-        {
-            ImportadorCsvEF importador = scope.ServiceProvider
-                .GetRequiredService<ImportadorCsvEF>();
-
-            string rutaCsv = Path.Combine(
-                AppContext.BaseDirectory,
-                catalogoOptions.RutaCsv);
-
-            int importados = await importador.ImportarAsync(rutaCsv);
-
-            Console.WriteLine(
-                $"Videojuegos importados en MySQL: {importados}");
-        }
+            $"Videojuegos importados en MySQL: {importados}");
     }
 }
 

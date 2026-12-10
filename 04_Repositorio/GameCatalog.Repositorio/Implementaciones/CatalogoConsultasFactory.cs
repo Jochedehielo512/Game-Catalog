@@ -10,19 +10,15 @@ namespace GameCatalog.Repositorio.Implementaciones;
 public sealed class CatalogoConsultasFactory
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly CatalogoOptions _options;
 
-    public CatalogoConsultasFactory(
-        IServiceProvider serviceProvider,
-        IOptions<CatalogoOptions> options)
+    public CatalogoConsultasFactory(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
-        _options = options.Value;
     }
 
-    public ICatalogoConsultas Crear()
+    public ICatalogoConsultas Crear(string origenDatos)
     {
-        return _options.OrigenDatos.Trim().ToLowerInvariant() switch
+        return origenDatos.Trim().ToLowerInvariant() switch
         {
             "dataset" => _serviceProvider
                 .GetRequiredService<ConsultasVideojuegos>(),
@@ -30,12 +26,10 @@ public sealed class CatalogoConsultasFactory
             "entityframework" => _serviceProvider
                 .GetRequiredService<ConsultasEntityFramework>(),
 
-            "efcore" => _serviceProvider
-                .GetRequiredService<ConsultasEntityFramework>(),
-
-            _ => throw new InvalidOperationException(
-                $"Origen de datos no válido: '{_options.OrigenDatos}'. " +
-                "Valores permitidos: 'DataSet' o 'EntityFramework'.")
+            _ => throw new ArgumentException(
+                $"Origen de datos no válido: '{origenDatos}'. " +
+                "Valores permitidos: 'DataSet' o 'EntityFramework'.",
+                nameof(origenDatos))
         };
     }
 }
