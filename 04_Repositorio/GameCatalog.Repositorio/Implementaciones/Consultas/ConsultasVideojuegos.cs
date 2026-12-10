@@ -1,88 +1,123 @@
-﻿using System.Data;
+﻿using GameCatalog.Repositorio.Interfaces;
+using GameCatalog.Repositorio.Modelos;
+using System.Data;
 
-namespace GameCatalog.Repositorio.Implementaciones.Consultas
+namespace GameCatalog.Repositorio.Implementaciones.Consultas;
+
+public sealed class ConsultasVideojuegos : ICatalogoConsultas
 {
-    // Esta clase se encargará de realizar las consultas
-    public class ConsultasVideojuegos
+    private readonly DataSet _datos;
+
+    public ConsultasVideojuegos(DataSet datos)
     {
-        private readonly DataSet _datos;
+        _datos = datos;
+    }
 
-        public ConsultasVideojuegos(DataSet datos)
-        {
-            _datos = datos;
-        }
+    public IReadOnlyList<VideojuegoResumen> ObtenerTop10Videojuegos()
+    {
+        return _datos.Tables["Videojuegos"]!
+            .AsEnumerable()
+            .OrderByDescending(videojuego =>
+                videojuego.Field<decimal>("GlobalSales"))
+            .Take(10)
+            .Select(videojuego => new VideojuegoResumen(
+                videojuego.Field<string>("Name")!,
+                videojuego.Field<decimal>("GlobalSales")))
+            .ToList();
+    }
 
-        // Consulta del Top 10  de videojuegos
-        public List<DataRow> ObtenerTop10Videojuegos()
-        {
-            return _datos.Tables["Videojuegos"]!
-                .AsEnumerable()
-                .OrderByDescending(v => v.Field<decimal>("GlobalSales"))
-                .Take(10)
-                .ToList();
-        }
+    public IReadOnlyList<VentasPorGenero> ObtenerVentasPorGenero()
+    {
+        DataTable videojuegos = _datos.Tables["Videojuegos"]!;
+        DataTable generos = _datos.Tables["Generos"]!;
 
-        // Consulta de ventas totales agrupadas por género
-        public IEnumerable<(string Genero, decimal Ventas)> ObtenerVentasPorGenero()
-        {
-            return _datos.Tables["Videojuegos"]!
-                .AsEnumerable()
-                .GroupBy(v => v.Field<int>("GeneroId"))
-                .Select(g => (
-                    Genero: _datos.Tables["Generos"]!
-                        .AsEnumerable()
-                        .First(x => x.Field<int>("Id") == g.Key)
-                        .Field<string>("Name")!,
-                    Ventas: g.Sum(v => v.Field<decimal>("GlobalSales"))
-                ))
-                .OrderByDescending(g => g.Ventas);
-        }
+        return videojuegos
+            .AsEnumerable()
+            .GroupBy(videojuego => videojuego.Field<int>("GeneroId"))
+            .Select(grupo =>
+            {
+                string nombreGenero = generos
+                    .AsEnumerable()
+                    .First(genero => genero.Field<int>("Id") == grupo.Key)
+                    .Field<string>("Name")!;
 
-        // Consulta de númeto de videojuegos por plataforma
-        public IEnumerable<(string Plataforma, int Cantidad)> ObtenerJuegosPorPlataforma()
-        {
-            return _datos.Tables["Videojuegos"]!
-                .AsEnumerable()
-                .GroupBy(v => v.Field<int>("PlataformaId"))
-                .Select(g => (
-                    Plataforma: _datos.Tables["Plataformas"]!
-                        .AsEnumerable()
-                        .First(x => x.Field<int>("Id") == g.Key)
-                        .Field<string>("Name")!,
-                    Cantidad: g.Count()
-                ))
-                .OrderByDescending(g => g.Cantidad);
-        }
+                return new VentasPorGenero(
+                    nombreGenero,
+                    grupo.Sum(videojuego =>
+                        videojuego.Field<decimal>("GlobalSales")));
+            })
+            .OrderByDescending(resultado => resultado.Ventas)
+            .ToList();
+    }
 
-        // Consulta del Top 10 Publishers
-        public IEnumerable<(string Publisher, int Cantidad)> ObtenerTop10Publishers()
-        {
-            return _datos.Tables["Videojuegos"]!
-                .AsEnumerable()
-                .Where(v => !v.IsNull("PublisherId"))
-                .GroupBy(v => v.Field<int?>("PublisherId"))
-                .Select(g => (
-                    Publisher: _datos.Tables["Publishers"]!
-                        .AsEnumerable()
-                        .First(x => x.Field<int>("Id") == g.Key)
-                        .Field<string>("Name")!,
-                    Cantidad: g.Count()
-                ))
-                .OrderByDescending(g => g.Cantidad)
-                .Take(10);
-        }
+    public IReadOnlyList<JuegosPorPlataforma> ObtenerJuegosPorPlataforma()
+    {
+        DataTable videojuegos = _datos.Tables["Videojuegos"]!;
+        DataTable plataformas = _datos.Tables["Plataformas"]!;
 
-        // Consulta de ventas por región
-        public (decimal Norteamerica, decimal Europa, decimal Japon, decimal Otros) ObtenerVentasPorRegion()
-        {
-            var videojuegos = _datos.Tables["Videojuegos"]!.AsEnumerable();
+        return videojuegos
+            .AsEnumerable()
+            .GroupBy(videojuego => videojuego.Field<int>("PlataformaId"))
+            .Select(grupo =>
+            {
+                string nombrePlataforma = plataformas
+                    .AsEnumerable()
+                    .First(plataforma =>
+                        plataforma.Field<int>("Id") == grupo.Key)
+                    .Field<string>("Name")!;
 
-            return (
-                Norteamerica: videojuegos.Sum(v => v.Field<decimal>("NaSales")),
-                Europa: videojuegos.Sum(v => v.Field<decimal>("EuSales")),
-                Japon: videojuegos.Sum(v => v.Field<decimal>("JpSales")),
-                Otros: videojuegos.Sum(v => v.Field<decimal>("OtherSales"))
-            );
-        }
+                return new JuegosPorPlataforma(
+                    nombrePlataforma,
+                    grupo.Count());
+            })
+            .OrderByDescending(resultado => resultado.Cantidad)
+            .ToList();
+    }
+
+    public IReadOnlyList<JuegosPorPublisher> ObtenerTop10Publishers()
+    {
+        DataTable videojuegos = _datos.Tables["Videojuegos"]!;
+        DataTable publishers = _datos.Tables["Publishers"]!;
+
+        return videojuegos
+            .AsEnumerable()
+            .Where(videojuego => !videojuego.IsNull("PublisherId"))
+            .GroupBy(videojuego => videojuego.Field<int>("PublisherId"))
+            .Select(grupo =>
+            {
+                string nombrePublisher = publishers
+                    .AsEnumerable()
+                    .First(publisher =>
+                        publisher.Field<int>("Id") == grupo.Key)
+                    .Field<string>("Name")!;
+
+                return new JuegosPorPublisher(
+                    nombrePublisher,
+                    grupo.Count());
+            })
+            .OrderByDescending(resultado => resultado.Cantidad)
+            .Take(10)
+            .ToList();
+    }
+
+    public VentasPorRegion ObtenerVentasPorRegion()
+    {
+        IEnumerable<DataRow> videojuegos =
+            _datos.Tables["Videojuegos"]!.AsEnumerable();
+
+        return new VentasPorRegion(
+            videojuegos.Sum(videojuego =>
+                videojuego.Field<decimal>("NaSales")),
+            videojuegos.Sum(videojuego =>
+                videojuego.Field<decimal>("EuSales")),
+            videojuegos.Sum(videojuego =>
+                videojuego.Field<decimal>("JpSales")),
+            videojuegos.Sum(videojuego =>
+                videojuego.Field<decimal>("OtherSales")));
+    }
+
+    public int ObtenerTotalVideojuegos()
+    {
+        return _datos.Tables["Videojuegos"]!.Rows.Count;
     }
 }

@@ -1,139 +1,140 @@
-﻿using GameCatalog.Modelo.Entidades;
+﻿using GameCatalog.Repositorio.Configuracion;
 using GameCatalog.Repositorio.Implementaciones;
 using GameCatalog.Repositorio.Implementaciones.Consultas;
-using GameCatalog.Repositorio.Implementaciones.Repositorios;
+using GameCatalog.Repositorio.Implementaciones.EntityFramework;
 using GameCatalog.Repositorio.Interfaces;
-using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
-// 1. Creamos la estructura de datos en memoria.
-GameCatalogDataSet catalogo = new GameCatalogDataSet();
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-// 2. Creamos el importador.
-ImportadorCsv importador = new ImportadorCsv();
+builder.Services
+    .AddOptions<CatalogoOptions>()
+    .Bind(builder.Configuration.GetSection(CatalogoOptions.SectionName))
+    .Validate(options =>
+        options.OrigenDatos.Equals(
+            "DataSet",
+            StringComparison.OrdinalIgnoreCase) ||
+        options.OrigenDatos.Equals(
+            "EntityFramework",
+            StringComparison.OrdinalIgnoreCase) ||
+        options.OrigenDatos.Equals(
+            "EfCore",
+            StringComparison.OrdinalIgnoreCase),
+        "El origen de datos debe ser 'DataSet' o 'EntityFramework'.")
+    .ValidateOnStart();
 
-// 3. Indicamos la ruta del archivo CSV.
-string rutaCsv = Path.Combine(
-    AppContext.BaseDirectory,
-    "Datos",
-    "Dataset",
-    "vgsales.csv");
+builder.Services.AddSingleton<GameCatalogDataSet>();
+builder.Services.AddSingleton<ImportadorCsv>();
 
-// 4. Importamos los datos.
-int total = importador.CargarDesdeCsv(rutaCsv, catalogo);
+builder.Services.AddSingleton<ConsultasVideojuegos>();
 
-// 5. Creamos el objeto para realizar las consultas LINQ
-ConsultasVideojuegos consultas = new ConsultasVideojuegos(catalogo.Datos);
-
-string opcion;
-
-do
+builder.Services.AddDbContext<GameCatalogDbContext>((serviceProvider, options) =>
 {
-    Console.Clear();
+    CatalogoOptions catalogoOptions = serviceProvider
+        .GetRequiredService<IOptions<CatalogoOptions>>()
+        .Value;
 
-    Console.WriteLine("========== GAME CATALOG ==========");
-    Console.WriteLine("1. Top 10 videojuegos más vendidos");
-    Console.WriteLine("2. Ventas totales por género");
-    Console.WriteLine("3. Número de videojuegos por plataforma");
-    Console.WriteLine("4. Top 10 publishers");
-    Console.WriteLine("5. Ventas totales por región");
-    Console.WriteLine("6. ¿Cuántos datos hay en total?");
-    Console.WriteLine("0. Salir");
-    Console.WriteLine("==================================");
-    Console.Write("Selecciona una opción: ");
+    string connectionString = builder.Configuration
+        .GetConnectionString(catalogoOptions.ConnectionStringName)
+        ?? throw new InvalidOperationException(
+            $"No se encontró la cadena de conexión " +
+            $"'{catalogoOptions.ConnectionStringName}'.");
 
-    opcion = Console.ReadLine() ?? "";
+    options.UseMySQL(connectionString);
+});
 
-    switch (opcion)
-    {
-        case "1":
-            Console.WriteLine("\n===== TOP 10 VIDEOJUEGOS MÁS VENDIDOS =====");
+builder.Services.AddScoped<ConsultasEntityFramework>();
+builder.Services.AddSingleton<CatalogoConsultasFactory>();
 
-            var resultadoTop10 = consultas.ObtenerTop10Videojuegos();
+using IHost host = builder.Build();
 
-            foreach (DataRow videojuego in resultadoTop10)
-            {
-                Console.WriteLine(
-                    $"{videojuego["Name"]} - " +
-                    $"{Convert.ToDecimal(videojuego["GlobalSales"]):N2} millones");
-            }
+using IServiceScope scope = host.Services.CreateScope();
 
-            break;
+CatalogoOptions options = scope.ServiceProvider
+    .GetRequiredService<IOptions<CatalogoOptions>>()
+    .Value;
 
-        case "2":
-            Console.WriteLine("\n===== VENTAS TOTALES POR GÉNERO =====");
+if (options.OrigenDatos.Equals(
+        "DataSet",
+        StringComparison.OrdinalIgnoreCase))
+{
+    GameCatalogDataSet catalogo = scope.ServiceProvider
+        .GetRequiredService<GameCatalogDataSet>();
 
-            var ventasPorGenero = consultas.ObtenerVentasPorGenero();
+    ImportadorCsv importador = scope.ServiceProvider
+        .GetRequiredService<ImportadorCsv>();
 
-            foreach (var genero in ventasPorGenero)
-            {
-                Console.WriteLine(
-                    $"{genero.Genero}: {genero.Ventas:N2} millones");
-            }
+    string rutaCsv = Path.Combine(
+        AppContext.BaseDirectory,
+        options.RutaCsv.Replace(
+            '/',
+            Path.DirectorySeparatorChar));
 
-            break;
+    importador.CargarDesdeCsv(rutaCsv, catalogo);
+}
 
-        case "3":
-            Console.WriteLine("\n===== VIDEOJUEGOS POR PLATAFORMA =====");
+CatalogoConsultasFactory factory = scope.ServiceProvider
+    .GetRequiredService<CatalogoConsultasFactory>();
 
-            var juegosPorPlataforma = consultas.ObtenerJuegosPorPlataforma();
+ICatalogoConsultas consultas = factory.Crear();
 
-            foreach (var plataforma in juegosPorPlataforma)
-            {
-                Console.WriteLine(
-                    $"{plataforma.Plataforma}: {plataforma.Cantidad} videojuegos");
-            }
+IReadOnlyList<VideojuegoResumen> resultadoTop10 =
+    consultas.ObtenerTop10Videojuegos();
 
-            break;
+foreach (VideojuegoResumen videojuego in resultadoTop10)
+{
+    Console.WriteLine(
+        $"{videojuego.Nombre} - " +
+        $"{videojuego.VentasGlobales:N2} millones");
+}
 
-        case "4":
-            Console.WriteLine("\nTOP 10 PUBLISHERS CON MÁS VIDEOJUEGOS");
+IReadOnlyList<VentasPorGenero> ventasPorGenero =
+    consultas.ObtenerVentasPorGenero();
 
-            var juegosPorPublisher = consultas.ObtenerTop10Publishers();
+foreach (VentasPorGenero genero in ventasPorGenero)
+{
+    Console.WriteLine(
+        $"{genero.Genero}: {genero.Ventas:N2} millones");
+}
 
-            foreach (var publisher in juegosPorPublisher)
-            {
-                Console.WriteLine(
-                    $"{publisher.Publisher}: {publisher.Cantidad} videojuegos");
-            }
+IReadOnlyList<JuegosPorPlataforma> juegosPorPlataforma =
+    consultas.ObtenerJuegosPorPlataforma();
 
-            break;
+foreach (JuegosPorPlataforma plataforma in juegosPorPlataforma)
+{
+    Console.WriteLine(
+        $"{plataforma.Plataforma}: " +
+        $"{plataforma.Cantidad} videojuegos");
+}
 
-        case "5":
-            Console.WriteLine("\nVENTAS GLOBALES POR REGIÓN");
+IReadOnlyList<JuegosPorPublisher> juegosPorPublisher =
+    consultas.ObtenerTop10Publishers();
 
-            var ventasPorRegion = consultas.ObtenerVentasPorRegion();
+foreach (JuegosPorPublisher publisher in juegosPorPublisher)
+{
+    Console.WriteLine(
+        $"{publisher.Publisher}: " +
+        $"{publisher.Cantidad} videojuegos");
+}
 
-            Console.WriteLine($"Norteamérica: {ventasPorRegion.Norteamerica:N2} millones");
-            Console.WriteLine($"Europa: {ventasPorRegion.Europa:N2} millones");
-            Console.WriteLine($"Japón: {ventasPorRegion.Japon:N2} millones");
-            Console.WriteLine($"Otros mercados: {ventasPorRegion.Otros:N2} millones");
+VentasPorRegion ventasPorRegion =
+    consultas.ObtenerVentasPorRegion();
 
-            break;
+Console.WriteLine(
+    $"Norteamérica: {ventasPorRegion.Norteamerica:N2} millones");
 
-        case "6":
-            Console.WriteLine("\nDATOS DE LA TABLA");
+Console.WriteLine(
+    $"Europa: {ventasPorRegion.Europa:N2} millones");
 
-            Console.WriteLine($"Videojuegos importados: {total}");
-            Console.WriteLine($"Géneros: {catalogo.Datos.Tables["Generos"]!.Rows.Count}");
-            Console.WriteLine($"Plataformas: {catalogo.Datos.Tables["Plataformas"]!.Rows.Count}");
-            Console.WriteLine($"Publishers: {catalogo.Datos.Tables["Publishers"]!.Rows.Count}");
+Console.WriteLine(
+    $"Japón: {ventasPorRegion.Japon:N2} millones");
 
-            break;
+Console.WriteLine(
+    $"Otros mercados: {ventasPorRegion.Otros:N2} millones");
 
-        case "0":
-            Console.WriteLine("\n¡Hasta pronto!");
-            break;
-
-        default:
-            Console.WriteLine("Opción no válida.");
-            break;
-    }
-
-    if (opcion != "0")
-    {
-        Console.WriteLine();
-        Console.WriteLine("Pulsa una tecla para continuar...");
-        Console.ReadKey();
-    }
-
-} while (opcion != "0");
+Console.WriteLine(
+    $"Videojuegos importados: " +
+    $"{consultas.ObtenerTotalVideojuegos()}");
