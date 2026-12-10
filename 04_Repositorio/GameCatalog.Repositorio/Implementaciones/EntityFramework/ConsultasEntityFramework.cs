@@ -6,12 +6,15 @@ namespace GameCatalog.Repositorio.Implementaciones.EntityFramework;
 
 public sealed class ConsultasEntityFramework : ICatalogoConsultas
 {
-    private readonly GameCatalogDbContext _contexto;
+    private readonly GameCatalog.Repositorio.Contexto.GameCatalogDbContext _contexto;
 
-    public ConsultasEntityFramework(GameCatalogDbContext contexto)
+    public ConsultasEntityFramework(
+        GameCatalog.Repositorio.Contexto.GameCatalogDbContext contexto)
     {
         _contexto = contexto;
     }
+
+
 
     public IReadOnlyList<VideojuegoResumen> ObtenerTop10Videojuegos()
     {
@@ -27,21 +30,65 @@ public sealed class ConsultasEntityFramework : ICatalogoConsultas
 
     public IReadOnlyList<VentasPorGenero> ObtenerVentasPorGenero()
     {
-        return _contexto.Videojuegos
+        var videojuegos = _contexto.Videojuegos
             .AsNoTracking()
-            .GroupBy(videojuego => videojuego.Genero.Name)
+            .Select(videojuego => new
+            {
+                videojuego.GeneroId,
+                videojuego.GlobalSales
+            })
+            .ToList();
+
+        var generos = _contexto.Generos
+            .AsNoTracking()
+            .Select(genero => new
+            {
+                genero.Id,
+                genero.Name
+            })
+            .ToList();
+
+        return videojuegos
+            .Join(
+                generos,
+                videojuego => videojuego.GeneroId,
+                genero => genero.Id,
+                (videojuego, genero) => new
+                {
+                    genero.Name,
+                    videojuego.GlobalSales
+                })
+            .GroupBy(dato => dato.Name)
             .Select(grupo => new VentasPorGenero(
                 grupo.Key,
-                grupo.Sum(videojuego => videojuego.GlobalSales)))
+                grupo.Sum(dato => dato.GlobalSales)))
             .OrderByDescending(resultado => resultado.Ventas)
             .ToList();
     }
 
     public IReadOnlyList<JuegosPorPlataforma> ObtenerJuegosPorPlataforma()
     {
-        return _contexto.Videojuegos
+        var plataformaIds = _contexto.Videojuegos
             .AsNoTracking()
-            .GroupBy(videojuego => videojuego.Plataforma.Name)
+            .Select(videojuego => videojuego.PlataformaId)
+            .ToList();
+
+        var plataformas = _contexto.Plataformas
+            .AsNoTracking()
+            .Select(plataforma => new
+            {
+                plataforma.Id,
+                plataforma.Name
+            })
+            .ToList();
+
+        return plataformaIds
+            .Join(
+                plataformas,
+                plataformaId => plataformaId,
+                plataforma => plataforma.Id,
+                (_, plataforma) => plataforma.Name)
+            .GroupBy(nombre => nombre)
             .Select(grupo => new JuegosPorPlataforma(
                 grupo.Key,
                 grupo.Count()))
@@ -51,10 +98,29 @@ public sealed class ConsultasEntityFramework : ICatalogoConsultas
 
     public IReadOnlyList<JuegosPorPublisher> ObtenerTop10Publishers()
     {
-        return _contexto.Videojuegos
+        var publisherIds = _contexto.Videojuegos
             .AsNoTracking()
-            .Where(videojuego => videojuego.Publisher != null)
-            .GroupBy(videojuego => videojuego.Publisher!.Name)
+            .Select(videojuego => videojuego.PublisherId)
+            .ToList();
+
+        var publishers = _contexto.Publishers
+            .AsNoTracking()
+            .Select(publisher => new
+            {
+                publisher.Id,
+                publisher.Name
+            })
+            .ToList();
+
+        return publisherIds
+            .Where(publisherId => publisherId.HasValue)
+            .Select(publisherId => publisherId!.Value)
+            .Join(
+                publishers,
+                publisherId => publisherId,
+                publisher => publisher.Id,
+                (_, publisher) => publisher.Name)
+            .GroupBy(nombre => nombre)
             .Select(grupo => new JuegosPorPublisher(
                 grupo.Key,
                 grupo.Count()))
@@ -65,11 +131,22 @@ public sealed class ConsultasEntityFramework : ICatalogoConsultas
 
     public VentasPorRegion ObtenerVentasPorRegion()
     {
+        var ventas = _contexto.Videojuegos
+            .AsNoTracking()
+            .Select(videojuego => new
+            {
+                videojuego.NaSales,
+                videojuego.EuSales,
+                videojuego.JpSales,
+                videojuego.OtherSales
+            })
+            .ToList();
+
         return new VentasPorRegion(
-            _contexto.Videojuegos.Sum(videojuego => videojuego.NaSales),
-            _contexto.Videojuegos.Sum(videojuego => videojuego.EuSales),
-            _contexto.Videojuegos.Sum(videojuego => videojuego.JpSales),
-            _contexto.Videojuegos.Sum(videojuego => videojuego.OtherSales));
+            ventas.Sum(videojuego => videojuego.NaSales),
+            ventas.Sum(videojuego => videojuego.EuSales),
+            ventas.Sum(videojuego => videojuego.JpSales),
+            ventas.Sum(videojuego => videojuego.OtherSales));
     }
 
     public int ObtenerTotalVideojuegos()

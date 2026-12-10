@@ -4,9 +4,11 @@ using GameCatalog.Repositorio.Implementaciones.Consultas;
 using GameCatalog.Repositorio.Implementaciones.EntityFramework;
 using GameCatalog.Repositorio.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using GameCatalog.Repositorio.Modelos;
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
@@ -109,32 +111,3 @@ foreach (JuegosPorPlataforma plataforma in juegosPorPlataforma)
         $"{plataforma.Plataforma}: " +
         $"{plataforma.Cantidad} videojuegos");
 }
-
-IReadOnlyList<JuegosPorPublisher> juegosPorPublisher =
-    consultas.ObtenerTop10Publishers();
-
-foreach (JuegosPorPublisher publisher in juegosPorPublisher)
-{
-    Console.WriteLine(
-        $"{publisher.Publisher}: " +
-        $"{publisher.Cantidad} videojuegos");
-}
-
-VentasPorRegion ventasPorRegion =
-    consultas.ObtenerVentasPorRegion();
-
-Console.WriteLine(
-    $"Norteamérica: {ventasPorRegion.Norteamerica:N2} millones");
-
-Console.WriteLine(
-    $"Europa: {ventasPorRegion.Europa:N2} millones");
-
-Console.WriteLine(
-    $"Japón: {ventasPorRegion.Japon:N2} millones");
-
-Console.WriteLine(
-    $"Otros mercados: {ventasPorRegion.Otros:N2} millones");
-
-Console.WriteLine(
-    $"Videojuegos importados: " +
-    $"{consultas.ObtenerTotalVideojuegos()}");

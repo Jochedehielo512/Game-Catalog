@@ -2,6 +2,7 @@ using GameCatalog.Repositorio.Configuracion;
 using GameCatalog.Repositorio.Interfaces;
 using GameCatalog.Repositorio.Implementaciones.Consultas;
 using GameCatalog.Repositorio.Implementaciones.EntityFramework;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace GameCatalog.Repositorio.Implementaciones;
