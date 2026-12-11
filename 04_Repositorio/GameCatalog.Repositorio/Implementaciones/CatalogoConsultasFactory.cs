@@ -23,7 +23,7 @@ public sealed class CatalogoConsultasFactory
             "dataset" => _serviceProvider
                 .GetRequiredService<ConsultasVideojuegos>(),
 
-            "entityframework" => _serviceProvider
+            "entityframework" or "efcore" => _serviceProvider
                 .GetRequiredService<ConsultasEntityFramework>(),
 
             _ => throw new ArgumentException(

@@ -29,6 +29,8 @@ builder.Services
     .ValidateOnStart();
 
 builder.Services.AddSingleton<GameCatalogDataSet>();
+builder.Services.AddSingleton<System.Data.DataSet>(serviceProvider =>
+    serviceProvider.GetRequiredService<GameCatalogDataSet>().Datos);
 builder.Services.AddSingleton<ImportadorCsv>();
 
 builder.Services.AddSingleton<ConsultasVideojuegos>();
@@ -81,7 +83,7 @@ if (options.OrigenDatos.Equals(
 CatalogoConsultasFactory factory = scope.ServiceProvider
     .GetRequiredService<CatalogoConsultasFactory>();
 
-ICatalogoConsultas consultas = factory.Crear();
+ICatalogoConsultas consultas = factory.Crear(options.OrigenDatos);
 
 IReadOnlyList<VideojuegoResumen> resultadoTop10 =
     consultas.ObtenerTop10Videojuegos();
