@@ -53,6 +53,15 @@ string origenDatosSeleccionado = Console.ReadLine() switch
 while (true)
     {
         Console.WriteLine();
+        Console.WriteLine("\n=== Consultas disponibles ===");
+        Console.WriteLine("1. Top 10 de videojuegos más vendidos");
+        Console.WriteLine("2. Ventas agrupadas por género");
+        Console.WriteLine("3. Número de videojuegos por plataforma");
+        Console.WriteLine("4. Top 10 publishers por número de videojuegos");
+        Console.WriteLine("5. Ventas agrupadas por región");
+        Console.WriteLine("6. Total de videojuegos");
+        Console.WriteLine("==============================\n");
+        Console.WriteLine();
         Console.Write("Escribe tu consulta (o 'salir'): ");
 
         string consulta = Console.ReadLine() ?? string.Empty;

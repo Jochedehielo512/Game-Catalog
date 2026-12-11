@@ -35,7 +35,9 @@ builder.Services.AddSingleton<ImportadorCsv>();
 
 builder.Services.AddSingleton<ConsultasVideojuegos>();
 
-builder.Services.AddDbContext<GameCatalogDbContext>((serviceProvider, options) =>
+builder.Services.AddDbContext<
+    GameCatalog.Repositorio.Contexto.GameCatalogDbContext>(
+    (serviceProvider, options) =>
 {
     CatalogoOptions catalogoOptions = serviceProvider
         .GetRequiredService<IOptions<CatalogoOptions>>()
@@ -51,7 +53,7 @@ builder.Services.AddDbContext<GameCatalogDbContext>((serviceProvider, options) =
 });
 
 builder.Services.AddScoped<ConsultasEntityFramework>();
-builder.Services.AddSingleton<CatalogoConsultasFactory>();
+builder.Services.AddScoped<CatalogoConsultasFactory>();
 
 using IHost host = builder.Build();
 
